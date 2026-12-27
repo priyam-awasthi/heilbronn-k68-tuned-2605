@@ -1,0 +1,245 @@
+name: Heilbronn proof
+
+"on":
+  push:
+    paths:
+      - "Submission.lean"
+      - "Submission/**"
+      - "checks/**"
+      - "lean-toolchain"
+      - "lakefile.toml"
+      - "lake-manifest.json"
+      - ".github/workflows/lean.yml"
+  workflow_dispatch:
+    inputs:
+      candidate:
+        description: "Revision to check (K68 uses the selected commit)"
+        type: choice
+        default: K68
+        options:
+          - K68
+          - K70-Split
+          - K70-Prefix
+          - K70-Q2
+      research:
+        description: "Also build the conditional K65 research files"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heilbronn-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proof:
+    name: ${{ inputs.candidate || 'K68' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      LEAN_NUM_THREADS: "2"
+      CANDIDATE: ${{ inputs.candidate || 'K68' }}
+      MATHLIB_REV: d13f23b723b8a846827a245b89c10fc7d3f11612
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: >-
+            ${{
+              inputs.candidate == 'K70-Split' && 'ad8fa57bb89ff316a75f7a3f7dc68a455cbe4df8' ||
+              inputs.candidate == 'K70-Prefix' && '3a1e38ad953e82c392bc05f2b28633969715cfc2' ||
+              inputs.candidate == 'K70-Q2' && 'd8aa38e338a18291e36d5be2d261cb6b83a3b20c' ||
+              github.sha
+            }}
+          persist-credentials: false
+
+      - name: Check frozen statement, dependencies and exact rational
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$CANDIDATE" == K68 ]]; then
+            test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          fi
+          # bigospeedrun/verifier, challenges/heilbronn-triangle/VerifierStatement.lean
+          test "$(git hash-object Submission/HeilbronnStatement.lean)" = bff8ba7bc805b881893123eb9b26e348b2bb6ee8
+          echo "efc9772011b2104ba2cb51bd672e1bb974ab1a29f2384922e1c62f54307e32cb  Submission/HeilbronnStatement.lean" | sha256sum --check
+          test "$(cat lean-toolchain)" = leanprover/lean4:v4.34.1
+          python3 - <<'PY'
+          import json, math, os, re, tomllib
+          from pathlib import Path
+          lake = tomllib.loads(Path("lakefile.toml").read_text())
+          lock = json.loads(Path("lake-manifest.json").read_text())
+          if os.environ["CANDIDATE"] == "K68":
+              opts = next(item for item in lake["lean_lib"] if item["name"] == "Submission")
+              if opts.get("leanOptions", {}).get("autoImplicit") is not False:
+                  raise SystemExit("Set autoImplicit to false for Submission")
+          for entries in (lake["require"], lock["packages"]):
+              pins = [item["rev"] for item in entries if item["name"] == "mathlib"]
+              if pins != [os.environ["MATHLIB_REV"]]:
+                  raise SystemExit("Mathlib revision differs from the verifier profile")
+          src = Path("Submission.lean").read_text(encoding="utf-8")
+          match = re.search(
+              r"theorem\s+Race\.bound\s*:\s*BigOSpeedrun\.HeilbronnTriangle\.Bound\s*"
+              r"\(\s*\(\s*([1-9][0-9]{0,299})\s*:\s*ℚ\s*\)\s*/\s*([1-9][0-9]{0,299})\s*\)\s*:=",
+              src,
+          )
+          if not match:
+              raise SystemExit("Expected Race.bound in the verifier's ((p : ℚ) / q) form")
+          p, q = map(int, match.groups())
+          if math.gcd(p, q) != 1 or 6*p > 5*q:
+              raise SystemExit("Use a reduced fraction in (0, 5/6]")
+          print(f"Bound for this commit: {p}/{q}")
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              print(f"ETA_NUM={p}\nETA_DEN={q}", file=out)
+          PY
+
+      - name: Run finite regression checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          for test in check_static check_tuned_k68 rays coefficients orbits digits discover discover68 single_lift chain70 chain68 kernel kernel_lifts audit_prefix slab_rays kernel_average kernel_restricted normal_score singular_fibres twist68; do
+            if [[ "$CANDIDATE" == K68 && "$test" != chain70 ]]; then
+              test -f "checks/$test.py"
+            fi
+            if [[ -f "checks/$test.py" ]]; then
+              echo "Running checks/$test.py"
+              python3 -B "checks/$test.py"
+            fi
+          done
+
+      - name: Install Lean and fetch the Mathlib cache
+        uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: "false"
+          build: "false"
+          use-mathlib-cache: "true"
+          use-github-cache: "false"
+
+      - name: Build Submission with the pinned compiler
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean --version | tee /dev/stderr | grep -F 'version 4.34.1'
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "$MATHLIB_REV"
+          lake build Submission 2>&1 | tee "$RUNNER_TEMP/lean-build.log"
+
+      - name: Check the target and the transitive axioms of Race.bound
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo 'import Submission'
+            echo 'import Lean.Util.CollectAxioms'
+            echo "example : BigOSpeedrun.HeilbronnTriangle.Bound (($ETA_NUM : ℚ) / $ETA_DEN) := Race.bound"
+            cat <<'LEAN'
+          #check Race.bound
+          #print axioms Race.bound
+          open Lean in
+          run_cmd do
+            let env ← getEnv
+            let some (.thmInfo _) := env.find? `Race.bound
+              | throwError "Race.bound is not a theorem"
+            let allowed : List Name := [`propext, `Quot.sound, `Classical.choice]
+            for name in ← collectAxioms `Race.bound do
+              unless allowed.contains name do
+                throwError "Forbidden axiom: {name}"
+          LEAN
+          } | lake env lean --stdin
+          {
+            echo "Lean build and axiom audit passed for $(git rev-parse HEAD)"
+            echo
+            echo "Exact bound: $ETA_NUM/$ETA_DEN"
+            echo
+            echo "The official verifier runs Comparator and nanoda separately."
+          } >> "$GITHUB_STEP_SUMMARY"
+          python3 - <<'PYFORM'
+          import os, subprocess
+          from urllib.parse import urlencode
+
+          sha = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          bound = os.environ["ETA_NUM"] + "/" + os.environ["ETA_DEN"]
+          data = urlencode({
+              "template": "lean-submission.yml",
+              "title": "[Lean submission] Heilbronn triangle " + bound,
+              "problem": "heilbronn-triangle",
+              "repository": "https://github.com/" + os.environ["GITHUB_REPOSITORY"],
+              "commit": sha,
+              "bound": bound,
+          })
+          url = "https://github.com/bigospeedrun/verifier/issues/new?" + data
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("\n[Open the submission form](" + url + ")", file=out)
+              print("\nReview the repository, commit and bound before sending.", file=out)
+          PYFORM
+
+      - name: Summarize errors for this revision
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "## Build failed for $(git rev-parse HEAD || echo 'unavailable commit')"
+            echo
+            if [[ -f "$RUNNER_TEMP/lean-build.log" ]]; then
+              echo 'First diagnostics from Lake'
+              echo
+              grep -im 12 'error:' "$RUNNER_TEMP/lean-build.log" | cut -c1-350 | sed 's/^/    /' || true
+            fi
+            echo
+            echo 'Open the first failed step in this job for its full log.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+
+  research:
+    if: github.event_name == 'workflow_dispatch' && inputs.research
+    name: K65 research (conditional)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      LEAN_NUM_THREADS: "2"
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Finite checks for K65
+        shell: bash
+        run: |
+          set -euo pipefail
+          for script in checks65/*.py; do
+            if [[ "$script" != "checks65/exhaustive65.py" ]]; then
+              python3 -B "$script"
+            fi
+          done
+
+      - name: Install Lean and fetch the Mathlib cache
+        uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1
+        with:
+          auto-config: "false"
+          build: "false"
+          use-mathlib-cache: "true"
+          use-github-cache: "false"
+
+      - name: Build conditional K65 modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean --version | grep -F 'version 4.34.1'
+          test "$(git -C .lake/packages/mathlib rev-parse HEAD)" = "d13f23b723b8a846827a245b89c10fc7d3f11612"
+          lake build Research65 2>&1 | tee "$RUNNER_TEMP/lean-build.log"
+          echo "K65 research only. SamplingFamily is an explicit hypothesis. Do not submit." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Summarize errors for this revision
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo "## Build failed for $(git rev-parse HEAD || echo 'unavailable commit')"
+            echo
+            if [[ -f "$RUNNER_TEMP/lean-build.log" ]]; then
+              echo 'First diagnostics from Lake'
+              echo
+              grep -im 12 'error:' "$RUNNER_TEMP/lean-build.log" | cut -c1-350 | sed 's/^/    /' || true
+            fi
+            echo
+            echo 'Open the first failed step in this job for its full log.'
+          } >> "$GITHUB_STEP_SUMMARY"

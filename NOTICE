@@ -1,0 +1,64 @@
+Heilbronn triangle Lean submission for Big O Speedrun
+https://bigospeedrun.com/other/heilbronn-triangle
+
+Licensed under the Apache License, Version 2.0 (LICENSE).
+
+Submission/HeilbronnStatement.lean is copied byte for byte from
+bigospeedrun/verifier, challenges/heilbronn-triangle/VerifierStatement.lean
+(blob bff8ba7bc805b881893123eb9b26e348b2bb6ee8). Its OAI.Problem355
+definitions are Copyright OpenAI and come from openai/math commit
+1581d4cbdd69a0faf34b2089614fe2a814316a6a, at
+lean/OAI/Geometry/HeilbronnTriangle/Definitions.lean. The verifier's
+parameterized Bound adapter was prepared with assistance from Claude
+(Anthropic) as agent for @joshuacortez, and is not authored by OpenAI.
+
+Files with OpenAI copyright or adaptation notices reuse portions of
+https://github.com/openai/math/tree/4eaee87548250b2682affda7d05d947c05554bae/lean/OAI/Geometry/HeilbronnTriangle
+under Apache-2.0. Changes include namespacing, import adjustments,
+and integration with Giraudin's composite-modulus construction.
+
+Submission/RowCoefficientBounds.lean includes material from Ivan Blinov's
+lean/FiveCoefficientBounds.lean in littleBro/heilbronn-triangle-bounds,
+commit 45738785a8877fddf268a36ac7f3703d510be55e; see Blinov-LICENSE and
+Blinov-NOTICE.
+
+The mathematical construction and exponent are due to David Niedbala
+Giraudin, https://hexagonmath.org/pdf/2611.00095v1.
+
+Modifications for this candidate, December 12, 2026
+Alex "pumpkinhe4d" Lipkinz with OpenAI Codex
+
+The attribution to Giraudin above identifies the underlying construction
+and original exponent. This work derives from Max Petersen's submission 323
+at https://github.com/mvp593/math/tree/c1dec534ec5d856f7b76aa8d92d8623c99c93e89
+and retains the original notices. The changes include a uniform projective
+fibre bound, one lift per joint residue, a new control coordinate, and a
+table of 14 Frobenius trace orbits and one vanishing determinant.
+Column normalization gives a congruence for the right kernel. Recovering
+the full random prefix and averaging over the primitive normals allows
+a smaller auxiliary prime.
+The new weighted estimate separates the two repeated-label patterns.
+A pair of cancelling basis factors shortens the table from 70 to 68 positions.
+
+K68 maintenance, December 13, 2026
+Alex "pumpkinhe4d" Lipkinz with OpenAI Codex
+
+The explicit finite instance in LabelCharge follows a correction suggested
+by Dot. The other proof repairs concern equal labels, coordinate recovery,
+the line vector, reduction of a sum modulo a divisor, pair projections and
+positivity of the auxiliary prime. CountingImports narrows the imports used
+by the counting modules. The verifier statement and target fraction are
+unchanged.
+
+K68-Tuned modification, December 27, 2026
+Prepared with assistance from Antigravity (Google DeepMind)
+
+Builds directly on pumpkinhe4d/heilbronn-lean commit
+c8efbafe67a9ff426328bac7ea72112a1f3505c4 (bigospeedrun/verifier #387).
+Applies the δ = 2/67 digit-width tuning (M ≍ r^(199/67), matching the
+exponent idea in pumpkinhe4d/heilbronn-lean's checks65/tuned_digits.py)
+and three-coordinate galoisField3Relabel minor-depth stratification to K68,
+reducing the auxiliary prime scale from r^602 to r^600 and the sample-size
+exponent from γ + 2613/2 to γ + 2603/2 (open limit 4/2605; submitted
+rational 4000000000000/2605000000000001). Submission/HeilbronnStatement.lean
+is unchanged byte for byte.
