@@ -325,7 +325,7 @@ private lemma minor_dvd_second_diff {r M : ℕ} [Fact r.Prime]
       (dvd_mul_of_dvd_right hb1 _)) (dvd_mul_of_dvd_left hb0 _))
       (dvd_mul_of_dvd_right ha1 _))
   have hprod : (r : ℤ)^k ∣ A0 * (eb - ea) := by
-    simpa only [sub_add_cancel] using dvd_add hdiff hdvd
+    simpa only [A, B, sub_add_cancel] using dvd_add hdiff hdvd
   have h01 : positiveSourceDigits x 0 a 0 = 1 := by
     have hval : (1 : ZMod r).val = 1 := by
       simpa only [Nat.cast_one] using ZMod.val_natCast_of_lt (Fact.out : r.Prime).one_lt
@@ -360,7 +360,8 @@ theorem giraudin_source_minor_depth_le_one_of_phi1_ne
       (giraudinSampleIntegerMatrix x ((r : ℤ) * B₂) u) := by omega
   have hall := (integerMatrixMinorDepth_tail_iff r 68 2 _ (by decide)).mpr hge
   have hdvd := minor_dvd_second_diff x hx B₂ u a b (by decide) (hall 0 1 a b (by decide) hab)
-  have hd0 := positiveSourceDigits_eq_of_coord_eq x hx a b 0 h0
+  have hd0 : positiveSourceDigits x 1 a 0 = positiveSourceDigits x 1 b 0 := by
+    simpa only [Fin.val_zero] using positiveSourceDigits_eq_of_coord_eq x hx a b 0 h0
   rw [hd0, sub_self, zero_add] at hdvd
   have hterm2 : (r : ℤ)^2 ∣
       (positiveSourceDigits x 1 b 2 - positiveSourceDigits x 1 a 2) * ((r : ℤ) * B₂)^2 := by
@@ -406,8 +407,10 @@ theorem giraudin_source_minor_depth_le_two_of_phi2_ne
       (giraudinSampleIntegerMatrix x ((r : ℤ) * B₂) u) := by omega
   have hall := (integerMatrixMinorDepth_tail_iff r 68 3 _ (by decide)).mpr hge
   have hdvd := minor_dvd_second_diff x hx B₂ u a b (by decide) (hall 0 1 a b (by decide) hab)
-  have hd0 := positiveSourceDigits_eq_of_coord_eq x hx a b 0 h0
-  have hd1 := positiveSourceDigits_eq_of_coord_eq x hx a b 1 h1
+  have hd0 : positiveSourceDigits x 1 a 0 = positiveSourceDigits x 1 b 0 := by
+    simpa only [Fin.val_zero] using positiveSourceDigits_eq_of_coord_eq x hx a b 0 h0
+  have hd1 : positiveSourceDigits x 1 a 1 = positiveSourceDigits x 1 b 1 := by
+    simpa only [Fin.val_one] using positiveSourceDigits_eq_of_coord_eq x hx a b 1 h1
   rw [hd0, hd1, sub_self, sub_self, zero_mul, zero_add, zero_add] at hdvd
   have hcancel : (r : ℤ) ∣
       (positiveSourceDigits x 1 b 2 - positiveSourceDigits x 1 a 2) * (B₂ : ℤ)^2 := by
@@ -500,7 +503,9 @@ private theorem moment_le_of_depth_le_one
           (giraudinSampleIntegerMatrix x ((r : ℤ) * B₂) u) then (r : ℝ)^i else 0 := by
     apply (Finset.sum_subset (Finset.range_mono (by decide : 2 ≤ 69)) ?_).symm
     intro i _ hi
-    have hge : 2 ≤ i := by simpa [Finset.mem_range] using hi
+    have hge : 2 ≤ i := by
+      simp only [Finset.mem_range, not_lt] at hi
+      exact hi
     have := hd u
     simp [show ¬ i ≤ integerMatrixMinorDepth r 68
       (giraudinSampleIntegerMatrix x ((r : ℤ) * B₂) u) by omega]
@@ -683,13 +688,13 @@ theorem giraudin_short_det_divisor_moment_le {r q M : ℕ} [Fact r.Prime] [Fact 
   have hbound_all (a b c : Λ) : f a b c ≤ W3 :=
     (hdrop a b c).trans (giraudin_actual_sampled_moment_le_of_growth
       (x a b c) q hM (hx a b c 0) hwidth hdiv hB hbase hgrowth)
-  have hbound_pair (a b c : Λ) (i j : Fin 3) (hij : i ≠ j)
-      (hxi : x a b c i = a.1) (hxj : x a b c j = c.1) (hne : a ≠ c) :
-      f a b c ≤ g2 a c := by
+  have hbound_pair (a b c p s : Λ) (i j : Fin 3) (hij : i ≠ j)
+      (hxi : x a b c i = p.1) (hxj : x a b c j = s.1) (hne : p ≠ s) :
+      f a b c ≤ g2 p s := by
     apply (hdrop a b c).trans
-    by_cases h0 : φ0 a = φ0 c
-    · by_cases h1 : φ1 a = φ1 c
-      · have h2 : φ2 a ≠ φ2 c := by
+    by_cases h0 : φ0 p = φ0 s
+    · by_cases h1 : φ1 p = φ1 s
+      · have h2 : φ2 p ≠ φ2 s := by
           intro h2eq
           apply hne
           apply Subtype.ext
@@ -728,52 +733,17 @@ theorem giraudin_short_det_divisor_moment_le {r q M : ℕ} [Fact r.Prime] [Fact 
       (if a = c ∧ a ≠ b then g2 a b else 0) +
       (if b = c ∧ a ≠ b then g2 b a else 0) := by
     by_cases hab : a = b
+    · subst hab
+      by_cases hac : a = c
+      · subst hac
+        simpa using hbound_all a a a
+      · simpa [hac] using hbound_pair a a c a c 0 2 (by decide) rfl rfl hac
     · by_cases hac : a = c
-      · simp [hab, hac, hbound_all a b c]
-      · have h := hbound_pair a b c 0 2 (by decide) rfl rfl hac
-        simp [hab, hac, h]
-    · by_cases hac : a = c
-      · have h' := hbound_pair a b c 0 1 (by decide) rfl rfl hab
-        simp [hab, hac, h']
+      · subst hac
+        simpa [hab] using hbound_pair a b a a b 0 1 (by decide) rfl rfl hab
       · by_cases hbc : b = c
-        · have hba : f a b c ≤ g2 b a := by
-            apply (hdrop a b c).trans
-            by_cases h0 : φ0 b = φ0 a
-            · by_cases h1 : φ1 b = φ1 a
-              · have h2 : φ2 b ≠ φ2 a := by
-                  intro h2eq
-                  apply hab
-                  apply Subtype.ext
-                  apply Heilbronn.Encoding.galoisField3Relabel_injective r
-                  apply (Heilbronn.Encoding.galoisField3Basis r).repr.injective
-                  ext v; fin_cases v
-                  · exact h0.symm
-                  · exact h1.symm
-                  · exact h2eq.symm
-                have hd (u : Fin 3 → Fin 68 → Fin M) :
-                    integerMatrixMinorDepth r 68
-                      (giraudinSampleIntegerMatrix (x a b c) ((r : ℤ) * q) u) ≤ 2 :=
-                  giraudin_source_minor_depth_le_two_of_phi2_ne (x a b c) (hx a b c) q hB u 1 0
-                    (by decide)
-                    (by simpa [φ0, relabelCoord, x] using h0)
-                    (by simpa [φ1, relabelCoord, x] using h1)
-                    (by simpa [φ2, relabelCoord, x] using h2)
-                exact (moment_le_of_depth_le_two hr (x a b c) q hM (hx a b c) hwidth hdiv hB
-                  hratio hbase hd).trans (by dsimp [g2]; simp [h0, h1]; positivity)
-              · have hd (u : Fin 3 → Fin 68 → Fin M) :
-                    integerMatrixMinorDepth r 68
-                      (giraudinSampleIntegerMatrix (x a b c) ((r : ℤ) * q) u) ≤ 1 :=
-                  giraudin_source_minor_depth_le_one_of_phi1_ne (x a b c) (hx a b c) q hB u 1 0
-                    (by decide)
-                    (by simpa [φ0, relabelCoord, x] using h0)
-                    (by simpa [φ1, relabelCoord, x] using h1)
-                exact (moment_le_of_depth_le_one (x a b c) q hM (hx a b c) hwidth hdiv hB
-                  hbase hd).trans (by dsimp [g2]; simp [h0, h1])
-            · exact (giraudin_actual_sampled_moment_le_two_of_phi_ne
-                (x a b c) q hM (hx a b c) hwidth hdiv hB hbase 1 0
-                (by simpa [φ0, relabelCoord, Heilbronn.Encoding.galoisField3Phi, x] using h0)).trans
-                (by dsimp [g2]; simp [h0])
-          simp [hab, hac, hbc, hba]
+        · subst hbc
+          simpa [hab] using hbound_pair a b b b a 1 0 (by decide) rfl rfl (Ne.symm hab)
         · simp [hab, hac, hbc, hzero a b c hab hac hbc]
   have hfib0 (a : Λ) : Fintype.card {b : Λ // φ0 a = φ0 b} ≤ r^2 := by
     let e : {b : Λ // φ0 a = φ0 b} ≃ NonzeroPhiFiber r (φ0 a) :=
@@ -795,25 +765,29 @@ theorem giraudin_short_det_divisor_moment_le {r q M : ℕ} [Fact r.Prime] [Fact 
     simpa only [ZMod.card] using Fintype.card_le_of_injective j hj
   let n : ℝ := Fintype.card Λ
   have hg2_sum : (∑ a : Λ, ∑ c : Λ, g2 a c) ≤ n * (2 * n + 2 * (r : ℝ)^3 + 3 * (r : ℝ)^3) := by
-    rw [Finset.mul_sum]
-    apply Finset.sum_le_sum
-    intro a _
-    simp only [g2, Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    have h0c : (∑ c : Λ, if φ0 a = φ0 c then (2 * (r : ℝ)) else 0) ≤ 2 * (r : ℝ)^3 := by
-      rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
-      have hcard : ((Finset.univ.filter (fun c : Λ => φ0 a = φ0 c)).card : ℝ) ≤ (r : ℝ)^2 := by
-        exact_mod_cast (by simpa only [Fintype.card_subtype] using hfib0 a)
-      calc _ ≤ (r : ℝ)^2 * (2 * (r : ℝ)) := mul_le_mul_of_nonneg_right hcard (by positivity)
-        _ = 2 * (r : ℝ)^3 := by ring
-    have h01c : (∑ c : Λ, if φ0 a = φ0 c ∧ φ1 a = φ1 c then (3 * (r : ℝ)^2) else 0) ≤
-        3 * (r : ℝ)^3 := by
-      rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
-      have hcard : ((Finset.univ.filter (fun c : Λ => φ0 a = φ0 c ∧ φ1 a = φ1 c)).card : ℝ) ≤ r := by
-        exact_mod_cast (by simpa only [Fintype.card_subtype] using hfib01 a)
-      calc _ ≤ (r : ℝ) * (3 * (r : ℝ)^2) := mul_le_mul_of_nonneg_right hcard (by positivity)
-        _ = 3 * (r : ℝ)^3 := by ring
-    have hn_eq : (Fintype.card Λ : ℝ) = n := rfl
-    linarith [h0c, h01c, hn_eq]
+    calc
+      (∑ a : Λ, ∑ c : Λ, g2 a c)
+          ≤ ∑ _a : Λ, (2 * n + 2 * (r : ℝ)^3 + 3 * (r : ℝ)^3) := by
+            apply Finset.sum_le_sum
+            intro a _
+            simp only [g2, Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+            have h0c : (∑ c : Λ, if φ0 a = φ0 c then (2 * (r : ℝ)) else 0) ≤ 2 * (r : ℝ)^3 := by
+              rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
+              have hcard : ((Finset.univ.filter (fun c : Λ => φ0 a = φ0 c)).card : ℝ) ≤ (r : ℝ)^2 := by
+                exact_mod_cast (by simpa only [Fintype.card_subtype] using hfib0 a)
+              calc _ ≤ (r : ℝ)^2 * (2 * (r : ℝ)) := mul_le_mul_of_nonneg_right hcard (by positivity)
+                _ = 2 * (r : ℝ)^3 := by ring
+            have h01c : (∑ c : Λ, if φ0 a = φ0 c ∧ φ1 a = φ1 c then (3 * (r : ℝ)^2) else 0) ≤
+                3 * (r : ℝ)^3 := by
+              rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
+              have hcard : ((Finset.univ.filter (fun c : Λ => φ0 a = φ0 c ∧ φ1 a = φ1 c)).card : ℝ) ≤ r := by
+                exact_mod_cast (by simpa only [Fintype.card_subtype] using hfib01 a)
+              calc _ ≤ (r : ℝ) * (3 * (r : ℝ)^2) := mul_le_mul_of_nonneg_right hcard (by positivity)
+                _ = 3 * (r : ℝ)^3 := by ring
+            have hn_eq : (Fintype.card Λ : ℝ) = n := rfl
+            linarith [h0c, h01c, hn_eq]
+      _ = n * (2 * n + 2 * (r : ℝ)^3 + 3 * (r : ℝ)^3) := by
+            simp [n]
   have hsum_le : (∑ a : Λ, ∑ b : Λ, ∑ c : Λ, f a b c) ≤
       n * W3 + 3 * (∑ a : Λ, ∑ c : Λ, g2 a c) := by
     calc
@@ -833,14 +807,23 @@ theorem giraudin_short_det_divisor_moment_le {r q M : ℕ} [Fact r.Prime] [Fact 
         apply Finset.sum_le_sum; intro b _
         apply Finset.sum_le_sum; intro c _
         have h1 : (if a = b ∧ a ≠ c then g2 a c else 0) ≤ if a = b then g2 a c else 0 := by
-          by_cases h : a = b <;> simp [h, hg2_nonneg]
-          split_ifs <;> linarith [hg2_nonneg a c]
+          split_ifs with hL hR
+          · exact le_rfl
+          · exact absurd hL.1 hR
+          · exact hg2_nonneg a c
+          · exact le_rfl
         have h2 : (if a = c ∧ a ≠ b then g2 a b else 0) ≤ if a = c then g2 a b else 0 := by
-          by_cases h : a = c <;> simp [h, hg2_nonneg]
-          split_ifs <;> linarith [hg2_nonneg a b]
+          split_ifs with hL hR
+          · exact le_rfl
+          · exact absurd hL.1 hR
+          · exact hg2_nonneg a b
+          · exact le_rfl
         have h3 : (if b = c ∧ a ≠ b then g2 b a else 0) ≤ if b = c then g2 b a else 0 := by
-          by_cases h : b = c <;> simp [h, hg2_nonneg]
-          split_ifs <;> linarith [hg2_nonneg b a]
+          split_ifs with hL hR
+          · exact le_rfl
+          · exact absurd hL.1 hR
+          · exact hg2_nonneg b a
+          · exact le_rfl
         linarith
       _ = n * W3 + 3 * (∑ a : Λ, ∑ c : Λ, g2 a c) := by
         simp only [Finset.sum_add_distrib]
@@ -916,7 +899,7 @@ theorem giraudin_actual_short_det_divisor_moment_le {r q : ℕ}
     exact_mod_cast (show 600 * 68^2 * r^2 * giraudinRowWidth r < q from hlo)
   have hdiv : r ∣ giraudinRowWidth r := by
     unfold giraudinRowWidth
-    exact dvd_mul_of_dvd_right (dvd_mul_right r _) _
+    exact dvd_mul_of_dvd_left (dvd_mul_left r _) _
   have hB : ¬ r ∣ q := by
     intro hd
     have hrq : r < q := (by simpa using Nat.mul_le_mul_left r hM : r ≤ r * giraudinRowWidth r).trans_lt hwidth
@@ -951,7 +934,7 @@ theorem giraudin_actual_short_det_divisor_moment_le {r q : ℕ}
       Nat.le_of_mul_le_mul_left (by simpa [mul_comm, mul_left_comm, mul_assoc] using hnat)
         (giraudinRoot_pos hrpos)
     have hMpos : (0 : ℝ) < giraudinRowWidth r := by exact_mod_cast hM
-    rw [div_le_div_iff₀ (sq_pos_of_pos hMpos) (by norm_num)]
+    rw [div_le_div_iff₀ (sq_pos_of_pos hMpos) (by norm_num), one_mul]
     exact_mod_cast (show q * 6 ≤ giraudinRowWidth r ^ 2 by linarith)
   exact giraudin_short_det_divisor_moment_le hr hM hwidth hQ hdiv hB
     hratio
