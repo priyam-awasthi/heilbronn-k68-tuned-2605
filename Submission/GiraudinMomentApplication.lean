@@ -740,7 +740,7 @@ theorem giraudin_short_det_divisor_moment_le {r q M : ℕ} [Fact r.Prime] [Fact 
       · simpa [hac] using hbound_pair a a c a c 0 2 (by decide) rfl rfl hac
     · by_cases hac : a = c
       · subst hac
-        simpa [hab] using hbound_pair a b a a b 0 1 (by decide) rfl rfl hab
+        simpa [hab, Ne.symm hab] using hbound_pair a b a a b 0 1 (by decide) rfl rfl hab
       · by_cases hbc : b = c
         · subst hbc
           simpa [hab] using hbound_pair a b b b a 1 0 (by decide) rfl rfl (Ne.symm hab)
@@ -788,6 +788,7 @@ theorem giraudin_short_det_divisor_moment_le {r q M : ℕ} [Fact r.Prime] [Fact 
             linarith [h0c, h01c, hn_eq]
       _ = n * (2 * n + 2 * (r : ℝ)^3 + 3 * (r : ℝ)^3) := by
             simp [n]
+            ring
   have hsum_le : (∑ a : Λ, ∑ b : Λ, ∑ c : Λ, f a b c) ≤
       n * W3 + 3 * (∑ a : Λ, ∑ c : Λ, g2 a c) := by
     calc
