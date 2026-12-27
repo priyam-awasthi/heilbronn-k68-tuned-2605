@@ -280,7 +280,7 @@ theorem realSampleSize_ge_two {r b q : ℕ} (hγ : 0 ≤ γ)
   nlinarith
 
 #print axioms main_modulus_volume_exponent_identity
-#print axioms giraudin_r_times_b_sixth_power_bounds
+#print axioms giraudin_B_pow67_bounds
 #print axioms volume_cutoff_ratio_bounds
 #print axioms giraudin_volume_cutoff_prime_power_bounds
 
