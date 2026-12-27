@@ -334,8 +334,8 @@ theorem base_bounds {r b : ℕ} (hlo : giraudinPrimeSearchBound r < b)
     unfold giraudinPrimeSearchBound baseConstant
     push_cast
     calc
-      600 * (68 : ℝ)^2 * (r : ℝ)^2 * (giraudinRowWidth r : ℝ)
-          ≤ 600 * (68 : ℝ)^2 * (r : ℝ)^2 * (4800 * (68 : ℝ)^2 * (r : ℝ)^3) :=
+      (2774400 : ℝ) * (r : ℝ)^2 * (giraudinRowWidth r : ℝ)
+          ≤ (2774400 : ℝ) * (r : ℝ)^2 * (4800 * (68 : ℝ)^2 * (r : ℝ)^3) :=
         mul_le_mul_of_nonneg_left hMle (by positivity)
       _ = 600 * (68 : ℝ)^2 * (4800 * (68 : ℝ)^2) * (r : ℝ)^5 := by ring
   have hhi' : (b : ℝ) ≤ 2 * (giraudinPrimeSearchBound r : ℝ) := by exact_mod_cast hhi
@@ -347,14 +347,13 @@ theorem base_bounds {r b : ℕ} (hlo : giraudinPrimeSearchBound r < b)
       have hz_lo : (r : ℝ)^3 ≤ (b : ℝ) := by
         have h1 : r^3 ≤ giraudinPrimeSearchBound r := by
           unfold giraudinPrimeSearchBound
-          have : r^3 ≤ r^2 * giraudinRowWidth r := by
-            have hrm : r ≤ giraudinRowWidth r := by
-              unfold giraudinRowWidth
-              have hs : 1 ≤ giraudinRoot r := giraudinRoot_pos (Nat.pos_of_ne_zero hr)
-              nlinarith
-            calc r^3 = r^2 * r := by ring
-              _ ≤ r^2 * giraudinRowWidth r := Nat.mul_le_mul_left _ hrm
-          exact this.trans (Nat.le_mul_of_pos_left _ (by norm_num))
+          have hrm : r ≤ giraudinRowWidth r := by
+            unfold giraudinRowWidth
+            have hs : 1 ≤ giraudinRoot r := giraudinRoot_pos (Nat.pos_of_ne_zero hr)
+            nlinarith
+          calc r^3 = 1 * r^2 * r := by ring
+            _ ≤ (600 * 68^2) * r^2 * giraudinRowWidth r :=
+              Nat.mul_le_mul (Nat.mul_le_mul_right _ (by decide)) hrm
         exact_mod_cast h1.trans hlo.le
       calc (r : ℝ)^4 = (r : ℝ) * (r : ℝ)^3 := by ring
         _ ≤ (r : ℝ) * b := mul_le_mul_of_nonneg_left hz_lo (by positivity)
