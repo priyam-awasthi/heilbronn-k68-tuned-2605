@@ -35,8 +35,16 @@ theorem giraudin_bound_of_lt (η : ℚ) (hη : 0 ≤ η) (hηlim : η < 4 / 2605
     rw [hγdef]
     have hgoal : (2603 * (η : ℝ) / (4 - 2 * (η : ℝ)) + (2603 : ℝ) / 2) * (η : ℝ) =
         2 * (2603 * (η : ℝ) / (4 - 2 * (η : ℝ))) := by
-      field_simp
-      ring
+      apply mul_left_cancel₀ hne
+      calc (4 - 2 * (η : ℝ)) * ((2603 * (η : ℝ) / (4 - 2 * (η : ℝ)) + (2603 : ℝ) / 2) * (η : ℝ))
+          = ((4 - 2 * (η : ℝ)) * (2603 * (η : ℝ) / (4 - 2 * (η : ℝ))) +
+              (4 - 2 * (η : ℝ)) * ((2603 : ℝ) / 2)) * (η : ℝ) := by ring
+        _ = (2603 * (η : ℝ) + (4 - 2 * (η : ℝ)) * ((2603 : ℝ) / 2)) * (η : ℝ) := by
+              rw [mul_div_cancel₀ _ hne]
+        _ = 2 * (2603 * (η : ℝ)) := by ring
+        _ = 2 * ((4 - 2 * (η : ℝ)) * (2603 * (η : ℝ) / (4 - 2 * (η : ℝ)))) := by
+              rw [mul_div_cancel₀ _ hne]
+        _ = (4 - 2 * (η : ℝ)) * (2 * (2603 * (η : ℝ) / (4 - 2 * (η : ℝ)))) := by ring
     linarith [hgoal]
   have hC : 0 ≤ 33 * (slabCountConstant / (21 / 64 : ℝ)^2) := by
     have hn := slabCountConstant_nonneg
