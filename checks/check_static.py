@@ -168,8 +168,11 @@ def main() -> None:
         for stale in ("2613", "r^602", "x^602", "4 / 2615", "4 / 2617"):
             assert stale not in code, f"Stale constant '{stale}' found in {rel}"
 
-    # 6. Hygiene: no symlinks, .git, __pycache__, .olean
+    # 6. Hygiene: no symlinks, nested .git, __pycache__, .olean (allow top-level .git checkout)
     for path in ROOT.rglob("*"):
+        rel_parts = path.relative_to(ROOT).parts
+        if rel_parts and rel_parts[0] == ".git":
+            continue
         assert not path.is_symlink(), f"Symlink found: {path}"
         assert path.name not in (".git", "__pycache__"), f"Junk entry: {path}"
         assert path.suffix not in (".olean", ".pyc", ".o"), f"Build artifact: {path}"
